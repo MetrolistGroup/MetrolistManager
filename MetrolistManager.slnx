@@ -1,0 +1,12 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/MetrolistManager.Core/MetrolistManager.Core.csproj" />
+    <Project Path="src/MetrolistManager/MetrolistManager.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/MetrolistManager.Tests/MetrolistManager.Tests.csproj" />
+  </Folder>
+  <Folder Name="/tools/">
+    <Project Path="tools/ValidatePayload/ValidatePayload.csproj" />
+  </Folder>
+</Solution>

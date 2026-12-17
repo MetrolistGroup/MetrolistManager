@@ -1,0 +1,49 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows10.0.26100.0</TargetFramework>
+    <TargetPlatformMinVersion>10.0.17763.0</TargetPlatformMinVersion>
+    <SupportedOSPlatformVersion>10.0.17763.0</SupportedOSPlatformVersion>
+    <RootNamespace>MetrolistManager</RootNamespace>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <!-- XAML and WinRT types stay public, as the WinUI templates declare them. -->
+    <NoWarn>$(NoWarn);CA1515</NoWarn>
+    <AssemblyTitle>Metrolist Desktop installer and updater</AssemblyTitle>
+    <!-- Program.Main starts XAML only after the command line, lock and silent paths. -->
+    <DefineConstants>$(DefineConstants);DISABLE_XAML_GENERATED_MAIN</DefineConstants>
+
+    <UseWinUI>true</UseWinUI>
+    <WindowsPackageType>None</WindowsPackageType>
+    <WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>
+    <EnableMsixTooling>true</EnableMsixTooling>
+    <RuntimeIdentifiers>win-x64;win-arm64</RuntimeIdentifiers>
+    <RuntimeIdentifier Condition="'$(RuntimeIdentifier)' == ''">win-$([System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture.ToString().ToLowerInvariant())</RuntimeIdentifier>
+    <SelfContained>true</SelfContained>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+
+    <!-- One executable that Metrolist Desktop can copy into the installation and run for updates. -->
+    <PublishSingleFile>true</PublishSingleFile>
+    <IncludeAllContentForSelfExtract>true</IncludeAllContentForSelfExtract>
+    <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
+    <PublishTrimmed>true</PublishTrimmed>
+    <TrimMode>partial</TrimMode>
+    <!-- The Windows SDK projection and WinRT.Runtime report trim warnings in reflection paths the WinUI templates also ship with. -->
+    <WarningsNotAsErrors>$(WarningsNotAsErrors);IL2104</WarningsNotAsErrors>
+
+    <MetrolistVersion Condition="'$(MetrolistVersion)' == ''">0.0.0-dev</MetrolistVersion>
+    <Version Condition="'$(MetrolistVersion)' != '0.0.0-dev'">$(MetrolistVersion)</Version>
+    <ApplicationIcon Condition="'$(MetrolistIcon)' != ''">$(MetrolistIcon)</ApplicationIcon>
+  </PropertyGroup>
+  <ItemGroup>
+    <AssemblyMetadata Include="MetrolistVersion" Value="$(MetrolistVersion)" />
+    <Content Include="$(MetrolistIcon)" Link="Assets\Metrolist.ico" CopyToOutputDirectory="PreserveNewest" Condition="'$(MetrolistIcon)' != ''" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.WindowsAppSDK.WinUI" Version="2.7.2" />
+    <PackageReference Include="Microsoft.WindowsAppSDK.Foundation" Version="2.7.2" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../MetrolistManager.Core/MetrolistManager.Core.csproj" />
+  </ItemGroup>
+</Project>

@@ -1,6 +1,6 @@
 # Metrolist Manager
 
-Metrolist Manager for windows 10/11, used to install, update, repair, and uninstall Metrolist Desktop. Written in Go.
+Metrolist Manager installs, updates, repairs and uninstalls Metrolist Desktop on Windows 10 and 11. It is a WinUI 3 app written in C# and ships as one self-contained executable for x64 and one for ARM64.
 
 ## Installation layout
 
@@ -16,7 +16,7 @@ Metrolist Manager for windows 10/11, used to install, update, repair, and uninst
 ```
 
 > [!NOTE]
-> The manager owns `app` and replaces that directory during repair or update. It retains `manager`, registers the installation under HKCU, creates a Start Menu shortcut, and optionally creates a desktop shortcut. Downloads and ZIP metadata are fully validated before `app` is removed. Replacement is intentionally direct: an interruption after removal is recovered by rerunning the manager rather than by automatic rollback.
+> The manager owns `app` and replaces that directory during repair or update. It keeps `manager`, registers the installation under HKCU, creates a Start Menu shortcut and optionally a desktop shortcut. It validates the download and every ZIP entry before it removes `app`. Replacement is direct: if it is interrupted after the removal, run the manager again. There is no automatic rollback.
 
 ## Commands
 
@@ -27,24 +27,36 @@ MetrolistManager.exe repair
 MetrolistManager.exe uninstall
 ```
 
-Every command supports `--silent`. Run `go test ./...`. Validate a release archive, including every entry's expanded size and CRC, with:
+Every command supports `--silent`. Each architecture's manager installs only the portable ZIP built for that architecture, and it checks the `architecture` field of the ZIP's `install-manifest.json`.
+
+## Building
+
+The projects need the .NET 10 SDK. `src/MetrolistManager.Core` and the tests build on any OS:
 
 ```bash
-go run ./cmd/validate-payload /path/to/Metrolist-Desktop-windows.zip 14.0.0
+dotnet test --project tests/MetrolistManager.Tests
 ```
 
-An equivalent cross-build from a Metrolist checkout can be done with the following commands:
+Validate a release archive, including every entry's expanded size and CRC:
 
 ```bash
-go run github.com/akavel/rsrc@v0.10.2 \
-  -arch amd64 \
-  -manifest MetrolistManager.exe.manifest \
-  -ico ../Metrolist/desktopApp/src/jvmMain/resources/logo.ico \
-  -o rsrc_windows_amd64.syso
-GOOS=windows GOARCH=amd64 CGO_ENABLED=0 \
-  go build -trimpath -ldflags "-s -w -H=windowsgui" -o MetrolistManager.exe .
-rm rsrc_windows_amd64.syso
+dotnet run --project tools/ValidatePayload -- /path/to/Metrolist-Desktop-windows.zip 14.0.0 x64
 ```
+
+The WinUI app builds only on Windows. Publish it the way the Metrolist release workflow does:
+
+```powershell
+$icon = (Resolve-Path ..\Metrolist\desktopApp\src\desktopMain\resources\logo.ico).Path
+dotnet publish src/MetrolistManager -c Release -r win-x64 -p:MetrolistVersion=14.0.0 "-p:MetrolistIcon=$icon"
+```
+
+MSBuild resolves a relative `MetrolistIcon` against the project directory, so pass an absolute path.
+
+Use `-r win-arm64` for ARM64. On Windows, the test run also covers registry, shortcut and process handling. Set `METROLIST_MANAGER_E2E_BINARY` to a published `MetrolistManager.exe` to run the install, update and uninstall test against the real per-user registry and Start Menu.
 
 > [!WARNING]
-> This configuration is intentionally unbound and cannot install a release. Production binaries are bound to a stable GitHub release by the Metrolist release workflow, which also embeds the Windows application manifest and icon.
+> A build without `MetrolistVersion` cannot install a release. The Metrolist release workflow binds production builds to a stable GitHub release and embeds the icon.
+
+## First launch
+
+The executable is a .NET single-file bundle. On its first run it extracts the .NET and Windows App SDK runtimes to `%TEMP%\.net\MetrolistManager\` and reuses them on later runs. The uninstaller removes the extraction folder of its temporary copy.
