@@ -141,6 +141,9 @@ public static class Installer
         }
     }
 
+    private const int LauncherRemovalAttempts = 20;
+    private static readonly TimeSpan LauncherRemovalRetryDelay = TimeSpan.FromMilliseconds(100);
+
     /// <summary>
     /// Deletes Metrolist.exe while holding it without read or write sharing, so nothing can start it mid-replacement.
     /// Deleting fails while the launcher is running.
@@ -148,20 +151,30 @@ public static class Installer
     public static void RemoveLauncherForReplacement(string root)
     {
         var launcher = LauncherPath(root);
-        try
+        // Windows keeps an exited process's image mapped for a moment, so a delete right after Metrolist closes can fail.
+        for (var attempt = 1; ; attempt++)
         {
-            if (OperatingSystem.IsWindows())
+            try
             {
-                using var handle = File.OpenHandle(launcher, FileMode.Open, FileAccess.Read, FileShare.Delete);
-                File.Delete(launcher);
+                if (OperatingSystem.IsWindows())
+                {
+                    using var handle = File.OpenHandle(launcher, FileMode.Open, FileAccess.Read, FileShare.Delete);
+                    File.Delete(launcher);
+                }
+                else
+                {
+                    File.Delete(launcher);
+                }
+                return;
             }
-            else
+            catch (Exception error) when (FileSystem.IsMissing(error))
             {
-                File.Delete(launcher);
+                return;
             }
-        }
-        catch (Exception error) when (FileSystem.IsMissing(error))
-        {
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException && attempt < LauncherRemovalAttempts)
+            {
+                Thread.Sleep(LauncherRemovalRetryDelay);
+            }
         }
     }
 
