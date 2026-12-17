@@ -28,6 +28,8 @@
     <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
     <PublishTrimmed>true</PublishTrimmed>
     <TrimMode>partial</TrimMode>
+    <!-- The Windows SDK projection and WinRT.Runtime report trim warnings in reflection paths the WinUI templates also ship with. -->
+    <WarningsNotAsErrors>$(WarningsNotAsErrors);IL2104</WarningsNotAsErrors>
     <DebugType>embedded</DebugType>
 
     <MetrolistVersion Condition="'$(MetrolistVersion)' == ''">0.0.0-dev</MetrolistVersion>
