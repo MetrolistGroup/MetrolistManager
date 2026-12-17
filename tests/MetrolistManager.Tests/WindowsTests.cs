@@ -5,6 +5,8 @@ using MetrolistManager.Core.Windows;
 
 namespace MetrolistManager.Tests;
 
+// The end-to-end test runs manager processes that hold the per-user manager lock.
+[Collection(nameof(ManagerLock))]
 [SupportedOSPlatform("windows")]
 public sealed class WindowsTests
 {

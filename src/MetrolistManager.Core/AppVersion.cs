@@ -2,7 +2,10 @@ using System.Globalization;
 
 namespace MetrolistManager.Core;
 
-/// <summary>Metrolist versions: MAJOR.MINOR.PATCH with an optional -aN alpha suffix.</summary>
+/// <summary>
+/// Metrolist versions: MAJOR.MINOR.PATCH with an optional -aN alpha suffix and optional +build metadata. Nightlies
+/// carry their commit as build metadata, such as 14.1.0+abc1234, which, as in SemVer, does not affect precedence.
+/// </summary>
 public static class AppVersion
 {
     public static void Validate(string value) => ParseFor(value);
@@ -42,6 +45,16 @@ public static class AppVersion
 
     private static Parsed Parse(string value)
     {
+        var plus = value.IndexOf('+', StringComparison.Ordinal);
+        if (plus >= 0)
+        {
+            var metadata = value[(plus + 1)..].Split('.');
+            if (metadata.Any(identifier => identifier.Length == 0 || !identifier.All(c => char.IsAsciiLetterOrDigit(c) || c == '-')))
+            {
+                throw new FormatException("build metadata must be dot-separated [0-9A-Za-z-] identifiers");
+            }
+            value = value[..plus];
+        }
         var core = value;
         ulong alpha = 0;
         var stable = true;

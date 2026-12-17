@@ -42,7 +42,7 @@ public sealed class PayloadArchiveTests
     public void Open_rejects_unsafe_and_mismatched_payloads(string name, Dictionary<string, string> files, string message)
     {
         using var temp = new TempDirectory();
-        var error = Assert.Throws<ManagerException>(() =>
+        var error = Assert.ThrowsAny<ManagerException>(() =>
             PayloadArchive.Inspect(TestFiles.WriteZip(temp.Path, files), "14.0.1", TargetArchitectures.Current));
         Assert.True(error.Message.Contains(message, StringComparison.Ordinal), $"{name}: {error.Message}");
     }

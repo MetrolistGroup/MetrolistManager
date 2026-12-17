@@ -34,14 +34,20 @@ public static class TargetArchitectures
     };
 }
 
-/// <summary>The Metrolist release a manager build installs. The release workflow binds the version at build time.</summary>
+/// <summary>
+/// The Metrolist release a manager build installs. The release workflow binds the version at build time. A version with
+/// build metadata, such as 14.1.0+abc1234, is a nightly, which the "nightly" prerelease publishes under a fixed tag.
+/// </summary>
 public sealed record ReleaseTarget(string Version, TargetArchitecture Architecture)
 {
     public const string DevelopmentVersion = "0.0.0-dev";
     public const string RepositoryOwner = "MetrolistGroup";
     public const string RepositoryName = "Metrolist";
+    public const string NightlyTag = "nightly";
 
-    public string ReleaseTag => "v" + Version;
+    public bool IsNightly => Version.Contains('+', StringComparison.Ordinal);
+
+    public string ReleaseTag => IsNightly ? NightlyTag : "v" + Version;
 
     /// <summary>The portable ZIP for this architecture. Scoop and older managers depend on these names.</summary>
     public string DesktopAssetName => Architecture switch
@@ -65,9 +71,13 @@ public sealed record ReleaseTarget(string Version, TargetArchitecture Architectu
         {
             throw new ManagerException($"Invalid target version \"{Version}\"", error);
         }
-        if (Version.Contains('-', StringComparison.Ordinal))
+        if (!AppVersion.IsStable(Version))
         {
             throw new ManagerException("GitHub releases require a stable target version");
+        }
+        if (IsNightly && Architecture != TargetArchitecture.X64)
+        {
+            throw new ManagerException("Nightlies publish only a Windows x64 package");
         }
     }
 }
