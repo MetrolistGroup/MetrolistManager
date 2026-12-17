@@ -14,7 +14,7 @@ public sealed partial class UninstallWindow : Window
     {
         this.options = options;
         InitializeComponent();
-        WindowChrome.Apply(this, WindowTitleBar, "Uninstall Metrolist Desktop", 540, 300);
+        WindowChrome.Apply(this, WindowTitleBar, "Uninstall Metrolist Desktop", 540, 250);
         InstallRoot.Text = installRoot;
         ToolTipService.SetToolTip(InstallRoot, installRoot);
         PurgeData.IsChecked = options.PurgeData;
