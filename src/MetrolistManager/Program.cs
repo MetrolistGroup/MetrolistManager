@@ -70,7 +70,7 @@ internal static partial class Program
     private static void RunWindow(Func<Window> createWindow)
     {
         ComWrappersSupport.InitializeComWrappers();
-        Application.Start(_ =>
+        Application.Start(parameters =>
         {
             SynchronizationContext.SetSynchronizationContext(
                 new DispatcherQueueSynchronizationContext(DispatcherQueue.GetForCurrentThread()));

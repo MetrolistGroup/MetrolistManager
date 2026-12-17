@@ -63,6 +63,7 @@ jobs:
         shell: pwsh
         run: |
           dotnet publish src/MetrolistManager -c Release -r win-${{ matrix.arch }} -o "$env:RUNNER_TEMP\publish"
+          if ($LASTEXITCODE -ne 0) { throw "dotnet publish failed with exit code $LASTEXITCODE" }
           $files = @(Get-ChildItem "$env:RUNNER_TEMP\publish" -File)
           if ($files.Count -ne 1 -or $files[0].Name -ne 'MetrolistManager.exe') {
             throw "Expected only MetrolistManager.exe, found: $($files.Name -join ', ')"
@@ -80,6 +81,7 @@ jobs:
         run: |
           $env:METROLIST_MANAGER_E2E_BINARY = "$env:RUNNER_TEMP\publish\MetrolistManager.exe"
           dotnet test --project tests/MetrolistManager.Tests
+          if ($LASTEXITCODE -ne 0) { throw "dotnet test failed with exit code $LASTEXITCODE" }
 
       - name: Upload manager
         uses: actions/upload-artifact@v7
