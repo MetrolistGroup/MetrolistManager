@@ -14,6 +14,7 @@ namespace MetrolistManager.Tests;
 /// built manager. METROLIST_MANAGER_E2E_PAYLOAD and METROLIST_MANAGER_E2E_VERSION replace the synthetic payloads with a
 /// real portable ZIP.
 /// </summary>
+[Collection(nameof(ManagerLock))]
 [SupportedOSPlatform("windows")]
 public sealed class EndToEndTests
 {
@@ -64,6 +65,12 @@ public sealed class EndToEndTests
                 || RegistryKeyExists(InstallationRegistry.UninstallRegistryPath))
             {
                 Assert.True(Environment.TickCount64 < deadline, "uninstall did not finish");
+                await Task.Delay(250, TestContext.Current.CancellationToken);
+            }
+            // The uninstall worker holds the manager lock until it exits, after it has removed the installation.
+            while (!TryAcquireManagerLock())
+            {
+                Assert.True(Environment.TickCount64 < deadline, "the uninstall worker did not release the manager lock");
                 await Task.Delay(250, TestContext.Current.CancellationToken);
             }
             var programs = Environment.GetFolderPath(Environment.SpecialFolder.Programs);
@@ -117,6 +124,19 @@ public sealed class EndToEndTests
         Assert.Equal(version, marker.RootElement.GetProperty("version").GetString());
         Assert.True(File.Exists(Installer.LauncherPath(root)));
         Assert.True(File.Exists(Installer.ManagerPath(root)));
+    }
+
+    private static bool TryAcquireManagerLock()
+    {
+        try
+        {
+            ManagerLock.Acquire().Dispose();
+            return true;
+        }
+        catch (ManagerException)
+        {
+            return false;
+        }
     }
 
     private static bool RegistryKeyExists(string path)
