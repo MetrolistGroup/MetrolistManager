@@ -9,5 +9,7 @@
     <Product>Metrolist</Product>
     <Copyright>MetrolistGroup</Copyright>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+    <!-- Symbols stay inside the assemblies, so publishing leaves only the single executable. -->
+    <DebugType>embedded</DebugType>
   </PropertyGroup>
 </Project>
