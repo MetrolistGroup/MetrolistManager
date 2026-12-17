@@ -46,8 +46,11 @@ dotnet run --project tools/ValidatePayload -- /path/to/Metrolist-Desktop-windows
 The WinUI app builds only on Windows. Publish it the way the Metrolist release workflow does:
 
 ```powershell
-dotnet publish src/MetrolistManager -c Release -r win-x64 -p:MetrolistVersion=14.0.0 -p:MetrolistIcon=..\Metrolist\desktopApp\src\desktopMain\resources\logo.ico
+$icon = (Resolve-Path ..\Metrolist\desktopApp\src\desktopMain\resources\logo.ico).Path
+dotnet publish src/MetrolistManager -c Release -r win-x64 -p:MetrolistVersion=14.0.0 "-p:MetrolistIcon=$icon"
 ```
+
+MSBuild resolves a relative `MetrolistIcon` against the project directory, so pass an absolute path.
 
 Use `-r win-arm64` for ARM64. On Windows, the test run also covers registry, shortcut and process handling. Set `METROLIST_MANAGER_E2E_BINARY` to a published `MetrolistManager.exe` to run the install, update and uninstall test against the real per-user registry and Start Menu.
 

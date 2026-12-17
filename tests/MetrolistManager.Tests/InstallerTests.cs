@@ -138,4 +138,22 @@ public sealed class InstallerTests
             ManagerSource = TestFiles.WriteManager(temp.Path),
             ExpectedVersion = "14.0.1",
         });
+
+    [Fact]
+    public void RemoveAll_leaves_link_targets_untouched()
+    {
+        using var temp = new TempDirectory();
+        var outside = Directory.CreateDirectory(temp.Combine("outside")).FullName;
+        var kept = Path.Combine(outside, "kept.txt");
+        File.WriteAllText(kept, "kept");
+        File.SetAttributes(kept, FileAttributes.ReadOnly);
+        var tree = Directory.CreateDirectory(temp.Combine("tree")).FullName;
+        Directory.CreateSymbolicLink(Path.Combine(tree, "link"), outside);
+
+        FileSystem.RemoveAll(tree);
+
+        Assert.False(Directory.Exists(tree));
+        Assert.True(File.GetAttributes(kept).HasFlag(FileAttributes.ReadOnly));
+        File.SetAttributes(kept, FileAttributes.Normal);
+    }
 }

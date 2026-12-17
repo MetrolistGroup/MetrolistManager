@@ -156,9 +156,9 @@ public static class Uninstaller
         var root = Path.GetFullPath(options.InstallRoot);
         var worker = Environment.ProcessPath ?? throw new ManagerException("Locate the uninstall worker");
         ValidateWorkerPath(root, worker);
-        ValidateCleanupTarget(root, options.InstallationId);
         try
         {
+            ValidateCleanupTarget(root, options.InstallationId);
             if (!AppProcesses.WaitForProcess(options.ParentPid, ParentExitTimeout))
             {
                 throw new ManagerException("The installed uninstaller did not exit within 30 seconds");
@@ -264,11 +264,15 @@ public static class Uninstaller
         {
             return;
         }
-        // Single-file builds extract to %TEMP%\.net\<executable name>\<bundle ID>; the worker's name is unique.
+        // Single-file builds extract to <base>\<executable name>\<bundle ID>, where <base> is
+        // DOTNET_BUNDLE_EXTRACT_BASE_DIR or %TEMP%\.net. The worker's name is unique.
+        var extractionBase = Environment.GetEnvironmentVariable("DOTNET_BUNDLE_EXTRACT_BASE_DIR") is { Length: > 0 } custom
+            ? custom
+            : Path.Combine(Path.GetTempPath(), ".net");
         var extraction = Directory.GetParent(AppContext.BaseDirectory.TrimEnd(Path.DirectorySeparatorChar));
-        var extractionRoot = extraction is not null
+        var extractionRoot = extraction?.Parent is { } parent
             && string.Equals(extraction.Name, Path.GetFileNameWithoutExtension(worker), StringComparison.OrdinalIgnoreCase)
-            && string.Equals(extraction.Parent?.Name, ".net", StringComparison.OrdinalIgnoreCase)
+            && FileSystem.SamePathText(parent.FullName, extractionBase)
                 ? extraction.FullName
                 : "";
         var start = new ProcessStartInfo(Path.Combine(systemRoot, "System32", "WindowsPowerShell", "v1.0", "powershell.exe"))

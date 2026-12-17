@@ -27,11 +27,14 @@ internal static partial class WindowChrome
             presenter.IsResizable = false;
         }
         var scale = GetDpiForWindow(Win32Interop.GetWindowFromWindowId(appWindow.Id)) / 96.0;
-        var size = new SizeInt32((int)Math.Round(width * scale), (int)Math.Round(height * scale));
         var workArea = DisplayArea.GetFromWindowId(appWindow.Id, DisplayAreaFallback.Primary).WorkArea;
+        // The content scrolls above a fixed footer, so a window shrunk to fit a small screen keeps its buttons visible.
+        var size = new SizeInt32(
+            Math.Min((int)Math.Round(width * scale), workArea.Width),
+            Math.Min((int)Math.Round(height * scale), workArea.Height));
         appWindow.MoveAndResize(new RectInt32(
-            workArea.X + Math.Max(0, (workArea.Width - size.Width) / 2),
-            workArea.Y + Math.Max(0, (workArea.Height - size.Height) / 2),
+            workArea.X + (workArea.Width - size.Width) / 2,
+            workArea.Y + (workArea.Height - size.Height) / 2,
             size.Width,
             size.Height));
 

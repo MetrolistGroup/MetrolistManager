@@ -8,13 +8,24 @@ public static class ManagerLog
     private static readonly Lock Gate = new();
     private static StreamWriter? writer;
 
+    /// <summary>The log directory, or null when Windows reports no local application data folder.</summary>
+    public static string? DirectoryPath
+    {
+        get
+        {
+            var localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData, Environment.SpecialFolderOption.DoNotVerify);
+            return localAppData.Length == 0 ? null : Path.Combine(localAppData, "Metrolist", "Manager");
+        }
+    }
+
     public static void Open()
     {
+        if (DirectoryPath is not { } directory)
+        {
+            return;
+        }
         try
         {
-            var directory = Path.Combine(
-                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData, Environment.SpecialFolderOption.DoNotVerify),
-                "Metrolist", "Manager");
             Directory.CreateDirectory(directory);
             var stream = new FileStream(Path.Combine(directory, "manager.log"), FileMode.Append, FileAccess.Write, FileShare.ReadWrite | FileShare.Delete);
             lock (Gate)
@@ -46,8 +57,15 @@ public static class ManagerLog
     {
         lock (Gate)
         {
-            writer?.Dispose();
+            var closing = writer;
             writer = null;
+            try
+            {
+                closing?.Dispose();
+            }
+            catch (IOException)
+            {
+            }
         }
     }
 }

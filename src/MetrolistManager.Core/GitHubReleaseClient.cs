@@ -19,25 +19,34 @@ public sealed class GitHubReleaseClient(HttpClient http, string userAgent, strin
     private const long MaxAssetSize = 8L << 30;
     private const int MaxReleaseResponse = 4 << 20;
 
-    public static HttpClient CreateHttpClient() => new() { Timeout = TimeSpan.FromMinutes(30) };
+    // HttpClient.Timeout stops at the headers under ResponseHeadersRead, so each call also bounds its body reads.
+    private static readonly TimeSpan RequestDeadline = TimeSpan.FromMinutes(30);
+
+    public static HttpClient CreateHttpClient() => new() { Timeout = RequestDeadline };
 
     public async Task<ReleaseAsset> FindAssetAsync(string owner, string repository, string tag, string assetName, CancellationToken cancellationToken)
     {
         var url = $"{apiBaseUrl.TrimEnd('/')}/repos/{owner}/{repository}/releases/tags/{tag}";
         RequireHttpsUrl(url, "Invalid GitHub API URL");
         using var request = CreateRequest(url);
+        using var deadline = StartDeadline(cancellationToken);
         GitHubRelease release;
         try
         {
-            using var response = await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
+            using var response = await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, deadline.Token).ConfigureAwait(false);
             RequireHttpsResponse(response, "Query GitHub release");
-            await RequireSuccessAsync(response, "Query GitHub release", cancellationToken).ConfigureAwait(false);
-            await using var body = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
-            release = StrictJson.Read(body, MaxReleaseResponse, GitHubJsonContext.Default.GitHubRelease, "GitHub release");
+            await RequireSuccessAsync(response, "Query GitHub release", deadline.Token).ConfigureAwait(false);
+            await using var body = await response.Content.ReadAsStreamAsync(deadline.Token).ConfigureAwait(false);
+            release = await StrictJson.ReadAsync(body, MaxReleaseResponse, GitHubJsonContext.Default.GitHubRelease, "GitHub release",
+                deadline.Token).ConfigureAwait(false);
         }
         catch (HttpRequestException error)
         {
             throw ManagerException.Wrap("Query GitHub release", error);
+        }
+        catch (OperationCanceledException error) when (!cancellationToken.IsCancellationRequested)
+        {
+            throw new ManagerException("Query GitHub release: the request timed out", error);
         }
         if (release.TagName != tag || release.Draft || release.Prerelease)
         {
@@ -88,22 +97,28 @@ public sealed class GitHubReleaseClient(HttpClient http, string userAgent, strin
         File.Delete(partial);
 
         using var request = CreateRequest(asset.Url);
+        using var deadline = StartDeadline(cancellationToken);
         try
         {
-            using var response = await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
+            using var response = await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, deadline.Token).ConfigureAwait(false);
             RequireHttpsResponse(response, $"Download {asset.Name}");
-            await RequireSuccessAsync(response, $"Download {asset.Name}", cancellationToken).ConfigureAwait(false);
+            await RequireSuccessAsync(response, $"Download {asset.Name}", deadline.Token).ConfigureAwait(false);
             if (response.Content.Headers.ContentLength is { } length && length != asset.Size)
             {
                 throw new ManagerException($"The download size header is {length} bytes, expected {asset.Size}");
             }
-            await using var body = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
-            await DownloadToPartialAsync(body, partial, asset, expectedDigest, progress, cancellationToken).ConfigureAwait(false);
+            await using var body = await response.Content.ReadAsStreamAsync(deadline.Token).ConfigureAwait(false);
+            await DownloadToPartialAsync(body, partial, asset, expectedDigest, progress, deadline.Token).ConfigureAwait(false);
         }
         catch (HttpRequestException error)
         {
             File.Delete(partial);
             throw ManagerException.Wrap($"Download {asset.Name}", error);
+        }
+        catch (OperationCanceledException error) when (!cancellationToken.IsCancellationRequested)
+        {
+            File.Delete(partial);
+            throw new ManagerException($"Download {asset.Name}: the request timed out", error);
         }
         catch
         {
@@ -157,6 +172,13 @@ public sealed class GitHubReleaseClient(HttpClient http, string userAgent, strin
         {
             throw new ManagerException($"SHA-256 mismatch for {asset.Name}");
         }
+    }
+
+    private static CancellationTokenSource StartDeadline(CancellationToken cancellationToken)
+    {
+        var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        deadline.CancelAfter(RequestDeadline);
+        return deadline;
     }
 
     private HttpRequestMessage CreateRequest(string url)

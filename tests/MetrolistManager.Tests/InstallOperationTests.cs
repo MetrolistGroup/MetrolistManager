@@ -33,8 +33,10 @@ public sealed class InstallOperationTests
         Assert.Equal(root, registrar.Root);
         Assert.Equal(Installer.LauncherPath(root), launched);
         Assert.Equal(OperationStage.Complete, stages[^1]);
-        Assert.True(stages.IndexOf(OperationStage.Verifying) < stages.IndexOf(OperationStage.Waiting),
-            "the payload was verified before waiting for the app");
+        var verifying = stages.IndexOf(OperationStage.Verifying);
+        var waiting = stages.IndexOf(OperationStage.Waiting);
+        Assert.True(verifying >= 0 && waiting >= 0, "the operation reported both the Verifying and Waiting stages");
+        Assert.True(verifying < waiting, "the payload was verified before waiting for the app");
     }
 
     [Fact]

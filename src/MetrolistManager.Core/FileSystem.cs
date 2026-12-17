@@ -4,37 +4,38 @@ namespace MetrolistManager.Core;
 
 public static class FileSystem
 {
-    /// <summary>Deletes a file or directory tree. A missing path is not an error, like Go's os.RemoveAll.</summary>
+    /// <summary>Deletes a file or directory tree. A missing path is not an error, like Go's os.RemoveAll. Links are removed, never followed.</summary>
     public static void RemoveAll(string path)
     {
-        var info = new FileInfo(path);
-        if (info.Exists)
+        FileAttributes attributes;
+        try
         {
-            ClearReadOnly(info);
-            info.Delete();
-            return;
+            attributes = File.GetAttributes(path);
         }
-        var directory = new DirectoryInfo(path);
-        if (!directory.Exists)
+        catch (Exception error) when (IsMissing(error))
         {
             return;
         }
-        if (directory.LinkTarget is not null)
+        if (attributes.HasFlag(FileAttributes.ReparsePoint))
         {
-            directory.Delete();
+            if (attributes.HasFlag(FileAttributes.Directory))
+            {
+                Directory.Delete(path);
+            }
+            else
+            {
+                File.Delete(path);
+            }
             return;
         }
-        foreach (var entry in directory.EnumerateFileSystemInfos("*", new EnumerationOptions
+        if (!attributes.HasFlag(FileAttributes.Directory))
         {
-            RecurseSubdirectories = true,
-            AttributesToSkip = 0,
-            IgnoreInaccessible = false,
-        }))
-        {
-            ClearReadOnly(entry);
+            ClearReadOnly(new FileInfo(path));
+            File.Delete(path);
+            return;
         }
-        ClearReadOnly(directory);
-        directory.Delete(recursive: true);
+        ClearReadOnlyTree(new DirectoryInfo(path));
+        Directory.Delete(path, recursive: true);
     }
 
     /// <summary>Replaces <paramref name="destination"/> with <paramref name="source"/>, flushing the move to disk on Windows.</summary>
@@ -108,6 +109,24 @@ public static class FileSystem
         {
             return null;
         }
+    }
+
+    /// <summary>Clears read-only flags so the tree can be deleted, without touching anything behind a link.</summary>
+    private static void ClearReadOnlyTree(DirectoryInfo directory)
+    {
+        foreach (var entry in directory.EnumerateFileSystemInfos("*", new EnumerationOptions { AttributesToSkip = 0, IgnoreInaccessible = false }))
+        {
+            if (entry.Attributes.HasFlag(FileAttributes.ReparsePoint))
+            {
+                continue;
+            }
+            ClearReadOnly(entry);
+            if (entry is DirectoryInfo child)
+            {
+                ClearReadOnlyTree(child);
+            }
+        }
+        ClearReadOnly(directory);
     }
 
     private static void ClearReadOnly(FileSystemInfo entry)

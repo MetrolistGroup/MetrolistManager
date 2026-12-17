@@ -110,10 +110,9 @@ public sealed class InstallationRegistry : IInstallationRegistrar
             appKey.SetValue("Version", version, RegistryValueKind.String);
         }
 
-        var programs = Environment.GetFolderPath(Environment.SpecialFolder.Programs, Environment.SpecialFolderOption.Create);
-        Shortcut.Create(Path.Combine(programs, ShortcutName), launcher, Path.GetDirectoryName(launcher)!);
-        var desktopLink = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory, Environment.SpecialFolderOption.Create), ShortcutName);
+        var programsLink = Path.Combine(ShortcutFolder(Environment.SpecialFolder.Programs, Environment.SpecialFolderOption.Create), ShortcutName);
+        var desktopLink = Path.Combine(ShortcutFolder(Environment.SpecialFolder.DesktopDirectory, Environment.SpecialFolderOption.Create), ShortcutName);
+        Shortcut.Create(programsLink, launcher, Path.GetDirectoryName(launcher)!);
         if (desktopShortcut)
         {
             Shortcut.Create(desktopLink, launcher, Path.GetDirectoryName(launcher)!);
@@ -147,13 +146,9 @@ public sealed class InstallationRegistry : IInstallationRegistrar
         {
             try
             {
-                var directory = Environment.GetFolderPath(folder, Environment.SpecialFolderOption.DoNotVerify);
-                if (directory.Length != 0)
-                {
-                    File.Delete(Path.Combine(directory, ShortcutName));
-                }
+                File.Delete(Path.Combine(ShortcutFolder(folder, Environment.SpecialFolderOption.DoNotVerify), ShortcutName));
             }
-            catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException or ManagerException)
             {
                 errors.Add(error);
             }
@@ -164,6 +159,12 @@ public sealed class InstallationRegistry : IInstallationRegistrar
         }
         Registry.CurrentUser.DeleteSubKeyTree(UninstallRegistryPath, throwOnMissingSubKey: false);
         Registry.CurrentUser.DeleteSubKeyTree(AppRegistryPath, throwOnMissingSubKey: false);
+    }
+
+    private static string ShortcutFolder(Environment.SpecialFolder folder, Environment.SpecialFolderOption option)
+    {
+        var path = Environment.GetFolderPath(folder, option);
+        return path.Length != 0 ? path : throw new ManagerException($"Locate the {folder} folder");
     }
 
     private static long? TryDirectorySize(string root)

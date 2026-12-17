@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using System.Text.Json;
+using MetrolistManager.Core.Windows;
 
 namespace MetrolistManager.Core;
 
@@ -58,6 +59,10 @@ public static class Installer
         else if (archive.Manifest.Version != request.ExpectedVersion)
         {
             throw new ManagerException("The prepared payload version does not match the installer version");
+        }
+        else if (archive.Manifest.Architecture != request.Architecture.ManifestName())
+        {
+            throw new ManagerException("The prepared payload architecture does not match the installer architecture");
         }
         try
         {
@@ -244,7 +249,7 @@ public static class Installer
             }
             FileSystem.ReplaceFile(temporary, path);
         }
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or NativeException)
         {
             TryRemove(temporary);
             throw ManagerException.Wrap("Write the installation marker", error);
@@ -295,7 +300,7 @@ public static class Installer
             }
             FileSystem.ReplaceFile(temporary, destination);
         }
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or NativeException)
         {
             TryRemove(temporary);
             throw ManagerException.Wrap("Install the manager executable", error);

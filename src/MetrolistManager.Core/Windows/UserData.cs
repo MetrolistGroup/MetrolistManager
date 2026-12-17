@@ -24,7 +24,10 @@ public static class UserData
         if (Environment.GetEnvironmentVariable("LOCALAPPDATA") is { Length: > 0 } localAppData)
         {
             paths.Add(Path.Combine(localAppData, "Metrolist", "WebView2"));
-            paths.Add(Path.Combine(localAppData, "Metrolist", "Manager"));
+        }
+        if (ManagerLog.DirectoryPath is { } managerLogs)
+        {
+            paths.Add(managerLogs);
         }
         var errors = new List<Exception>();
         foreach (var path in paths)

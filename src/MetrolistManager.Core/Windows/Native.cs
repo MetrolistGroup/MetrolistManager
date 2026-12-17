@@ -51,10 +51,14 @@ internal static partial class Native
     [StructLayout(LayoutKind.Sequential)]
     public struct ByHandleFileInformation
     {
+        // FILETIME is two DWORDs with 4-byte alignment; a long here would pad the struct past its native 52 bytes.
         public uint FileAttributes;
-        public long CreationTime;
-        public long LastAccessTime;
-        public long LastWriteTime;
+        public uint CreationTimeLow;
+        public uint CreationTimeHigh;
+        public uint LastAccessTimeLow;
+        public uint LastAccessTimeHigh;
+        public uint LastWriteTimeLow;
+        public uint LastWriteTimeHigh;
         public uint VolumeSerialNumber;
         public uint FileSizeHigh;
         public uint FileSizeLow;

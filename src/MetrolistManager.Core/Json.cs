@@ -72,9 +72,49 @@ internal sealed partial class GitHubJsonContext : JsonSerializerContext;
 internal static class StrictJson
 {
     /// <summary>Reads a small JSON document, rejecting oversized input, unknown fields and trailing data.</summary>
-    public static T Read<T>(Stream stream, int maxBytes, JsonTypeInfo<T> type, string description)
+    public static T Read<T>(Stream stream, int maxBytes, JsonTypeInfo<T> type, string description) =>
+        Decode(ReadLimited(stream, maxBytes, description), type, description);
+
+    /// <inheritdoc cref="Read{T}"/>
+    public static async Task<T> ReadAsync<T>(Stream stream, int maxBytes, JsonTypeInfo<T> type, string description,
+        CancellationToken cancellationToken) =>
+        Decode(await ReadLimitedAsync(stream, maxBytes, description, cancellationToken).ConfigureAwait(false), type, description);
+
+    private static byte[] ReadLimited(Stream stream, int maxBytes, string description)
     {
-        var data = ReadLimited(stream, maxBytes, description);
+        using var buffer = new MemoryStream();
+        var chunk = new byte[16 * 1024];
+        int read;
+        while ((read = stream.Read(chunk, 0, chunk.Length)) > 0)
+        {
+            AppendLimited(buffer, chunk, read, maxBytes, description);
+        }
+        return buffer.ToArray();
+    }
+
+    private static async Task<byte[]> ReadLimitedAsync(Stream stream, int maxBytes, string description, CancellationToken cancellationToken)
+    {
+        using var buffer = new MemoryStream();
+        var chunk = new byte[16 * 1024];
+        int read;
+        while ((read = await stream.ReadAsync(chunk, cancellationToken).ConfigureAwait(false)) > 0)
+        {
+            AppendLimited(buffer, chunk, read, maxBytes, description);
+        }
+        return buffer.ToArray();
+    }
+
+    private static void AppendLimited(MemoryStream buffer, byte[] chunk, int count, int maxBytes, string description)
+    {
+        buffer.Write(chunk, 0, count);
+        if (buffer.Length > maxBytes)
+        {
+            throw new ManagerException($"The {description} is too large");
+        }
+    }
+
+    private static T Decode<T>(byte[] data, JsonTypeInfo<T> type, string description)
+    {
         try
         {
             return JsonSerializer.Deserialize(data, type) ?? throw new ManagerException($"Decode {description}: document is null");
@@ -83,21 +123,5 @@ internal static class StrictJson
         {
             throw ManagerException.Wrap($"Decode {description}", error);
         }
-    }
-
-    public static byte[] ReadLimited(Stream stream, int maxBytes, string description)
-    {
-        using var buffer = new MemoryStream();
-        var chunk = new byte[16 * 1024];
-        int read;
-        while ((read = stream.Read(chunk, 0, chunk.Length)) > 0)
-        {
-            buffer.Write(chunk, 0, read);
-            if (buffer.Length > maxBytes)
-            {
-                throw new ManagerException($"The {description} is too large");
-            }
-        }
-        return buffer.ToArray();
     }
 }

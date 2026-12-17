@@ -59,7 +59,9 @@ public sealed class EndToEndTests
                 Assert.Equal(0, uninstall.ExitCode);
             }
             var deadline = Environment.TickCount64 + 60_000;
-            while (Directory.Exists(root) || InstallationRegistry.Load() is not null)
+            // Load() would remove a stale registration itself, so check that the uninstaller removed both keys.
+            while (Directory.Exists(root) || RegistryKeyExists(InstallationRegistry.AppRegistryPath)
+                || RegistryKeyExists(InstallationRegistry.UninstallRegistryPath))
             {
                 Assert.True(Environment.TickCount64 < deadline, "uninstall did not finish");
                 await Task.Delay(250, TestContext.Current.CancellationToken);
@@ -115,6 +117,12 @@ public sealed class EndToEndTests
         Assert.Equal(version, marker.RootElement.GetProperty("version").GetString());
         Assert.True(File.Exists(Installer.LauncherPath(root)));
         Assert.True(File.Exists(Installer.ManagerPath(root)));
+    }
+
+    private static bool RegistryKeyExists(string path)
+    {
+        using var key = Registry.CurrentUser.OpenSubKey(path);
+        return key is not null;
     }
 
     private static Dictionary<string, string> E2EPayload(string version) =>
