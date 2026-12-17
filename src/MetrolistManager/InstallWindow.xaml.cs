@@ -35,7 +35,7 @@ public sealed partial class InstallWindow : Window
                 ? ("Update", UpdateDescription)
                 : ("Repair", "Reinstall the app without removing your settings or library.");
 
-        WindowChrome.Apply(this, WindowTitleBar, "Metrolist Desktop " + actionText, 600, 440);
+        WindowChrome.Apply(this, WindowTitleBar, "Metrolist Desktop " + actionText, 600, 360);
         Heading.Text = "Metrolist Desktop " + session.Target.Version;
         Description.Text = description;
         Destination.Text = options.InstallRoot;
