@@ -34,7 +34,9 @@
     <WarningsNotAsErrors>$(WarningsNotAsErrors);IL2104</WarningsNotAsErrors>
 
     <MetrolistVersion Condition="'$(MetrolistVersion)' == ''">0.0.0-dev</MetrolistVersion>
-    <Version Condition="'$(MetrolistVersion)' != '0.0.0-dev'">$(MetrolistVersion)</Version>
+    <!-- File versions are numeric, so nightly build metadata such as +abc1234 stays in the product version only. -->
+    <Version Condition="'$(MetrolistVersion)' != '0.0.0-dev'">$(MetrolistVersion.Split('+')[0])</Version>
+    <InformationalVersion Condition="'$(MetrolistVersion)' != '0.0.0-dev'">$(MetrolistVersion)</InformationalVersion>
     <ApplicationIcon Condition="'$(MetrolistIcon)' != ''">$(MetrolistIcon)</ApplicationIcon>
   </PropertyGroup>
   <ItemGroup>

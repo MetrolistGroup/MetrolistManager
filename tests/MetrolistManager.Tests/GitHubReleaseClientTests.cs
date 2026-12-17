@@ -20,7 +20,7 @@ public sealed class GitHubReleaseClientTests
             _ => new HttpResponseMessage(HttpStatusCode.NotFound),
         }));
         var client = new GitHubReleaseClient(http, "test", Api);
-        var asset = await client.FindAssetAsync("MetrolistGroup", "Metrolist", "v14.0.1", "app.zip", TestContext.Current.CancellationToken);
+        var asset = await client.FindAssetAsync("MetrolistGroup", "Metrolist", "v14.0.1", "app.zip", false, TestContext.Current.CancellationToken);
 
         using var temp = new TempDirectory();
         var destination = temp.Combine("app.zip");
@@ -39,17 +39,29 @@ public sealed class GitHubReleaseClientTests
         using var http = new HttpClient(new StubHandler(_ => Json(release)));
         var client = new GitHubReleaseClient(http, "test", Api);
         await Assert.ThrowsAsync<ManagerException>(() =>
-            client.FindAssetAsync("owner", "repo", "v14.0.1", "app.zip", TestContext.Current.CancellationToken));
+            client.FindAssetAsync("owner", "repo", "v14.0.1", "app.zip", false, TestContext.Current.CancellationToken));
     }
 
-    [Fact]
-    public async Task FindAsset_rejects_prereleases()
+    [Theory]
+    [InlineData("v14.0.1", true, false, false)]
+    [InlineData("nightly", false, true, false)]
+    [InlineData("nightly", true, true, true)]
+    public async Task FindAsset_matches_the_release_channel(string tag, bool prerelease, bool nightly, bool found)
     {
-        var release = Release(Digest([1]), 1, "https://example.test/app.zip").Replace("\"prerelease\":false", "\"prerelease\":true", StringComparison.Ordinal);
+        var release = Release(Digest([1]), 1, "https://example.test/app.zip")
+            .Replace("\"v14.0.1\"", $"\"{tag}\"", StringComparison.Ordinal)
+            .Replace("\"prerelease\":false", $"\"prerelease\":{(prerelease ? "true" : "false")}", StringComparison.Ordinal);
         using var http = new HttpClient(new StubHandler(_ => Json(release)));
         var client = new GitHubReleaseClient(http, "test", Api);
-        await Assert.ThrowsAsync<ManagerException>(() =>
-            client.FindAssetAsync("MetrolistGroup", "Metrolist", "v14.0.1", "app.zip", TestContext.Current.CancellationToken));
+        var find = () => client.FindAssetAsync("MetrolistGroup", "Metrolist", tag, "app.zip", nightly, TestContext.Current.CancellationToken);
+        if (found)
+        {
+            Assert.Equal("app.zip", (await find()).Name);
+        }
+        else
+        {
+            await Assert.ThrowsAsync<ManagerException>(find);
+        }
     }
 
     [Fact]

@@ -286,7 +286,8 @@ public sealed class PayloadArchive : IDisposable
         }
         if (manifest.Version != expectedVersion)
         {
-            throw new ManagerException($"Payload version \"{manifest.Version}\" does not match installer version \"{expectedVersion}\"");
+            throw new PayloadVersionMismatchException(
+                $"Payload version \"{manifest.Version}\" does not match installer version \"{expectedVersion}\"");
         }
         var expectedArchitecture = architecture.ManifestName();
         if (manifest.Platform != "windows" || manifest.Architecture != expectedArchitecture)
@@ -397,3 +398,6 @@ public sealed class PayloadArchive : IDisposable
 
     private sealed record Entry(ZipArchiveEntry Zip, string Path, bool Directory);
 }
+
+/// <summary>The payload is a different Metrolist version than the one this manager build is bound to.</summary>
+public sealed class PayloadVersionMismatchException(string message) : ManagerException(message);

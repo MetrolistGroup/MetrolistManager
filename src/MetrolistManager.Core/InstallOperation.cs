@@ -80,7 +80,7 @@ public static class InstallOperation
                 cancellationToken).ConfigureAwait(false);
 
             report?.Invoke(new OperationEvent(OperationStage.Verifying));
-            using var archive = PayloadArchive.Open(archivePath, request.Target.Version, request.Target.Architecture);
+            using var archive = OpenPayload(archivePath, request.Target);
             await Task.Run(() => archive.Verify(cancellationToken), cancellationToken).ConfigureAwait(false);
 
             if (dependencies.EnsureStopped is not null)
@@ -133,6 +133,20 @@ public static class InstallOperation
             catch (Exception error) when (error is IOException or UnauthorizedAccessException)
             {
             }
+        }
+    }
+
+    private static PayloadArchive OpenPayload(string archivePath, ReleaseTarget target)
+    {
+        try
+        {
+            return PayloadArchive.Open(archivePath, target.Version, target.Architecture);
+        }
+        catch (PayloadVersionMismatchException error) when (target.IsNightly)
+        {
+            // The nightly tag keeps its asset names, so a rebuild replaces the package this installer was built for.
+            throw new ManagerException(
+                $"A newer nightly replaced {target.Version}. Download the current nightly installer and run it again.", error);
         }
     }
 }

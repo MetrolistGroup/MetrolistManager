@@ -19,8 +19,22 @@ public sealed class ManagerSession
     public ManagerOptions Options { get; }
     public string? InstalledVersion { get; }
 
-    /// <summary>Whether the target is newer than the installed version, which makes this an update rather than a repair.</summary>
-    public bool IsUpgrade => InstalledVersion is not null && AppVersion.Compare(Target.Version, InstalledVersion) > 0;
+    /// <summary>
+    /// Whether the target is newer than the installed version, which makes this an update rather than a repair. Nightlies
+    /// share their base version, so a different build of the same version also counts.
+    /// </summary>
+    public bool IsUpgrade
+    {
+        get
+        {
+            if (InstalledVersion is null)
+            {
+                return false;
+            }
+            var order = AppVersion.Compare(Target.Version, InstalledVersion);
+            return order > 0 || (order == 0 && Target.Version != InstalledVersion);
+        }
+    }
 
     public static ManagerSession Prepare(ReleaseTarget target, ManagerOptions options)
     {
@@ -94,7 +108,7 @@ public sealed class ManagerSession
         }, new OperationDependencies
         {
             ResolveAsset = token => client.FindAssetAsync(ReleaseTarget.RepositoryOwner, ReleaseTarget.RepositoryName,
-                Target.ReleaseTag, Target.DesktopAssetName, token),
+                Target.ReleaseTag, Target.DesktopAssetName, Target.IsNightly, token),
             Downloader = client,
             Registrar = new InstallationRegistry(),
             EnsureStopped = options.Installed

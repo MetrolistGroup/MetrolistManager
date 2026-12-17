@@ -24,7 +24,9 @@ public sealed class GitHubReleaseClient(HttpClient http, string userAgent, strin
 
     public static HttpClient CreateHttpClient() => new() { Timeout = RequestDeadline };
 
-    public async Task<ReleaseAsset> FindAssetAsync(string owner, string repository, string tag, string assetName, CancellationToken cancellationToken)
+    /// <summary>Finds an uploaded asset on a published release. Only a nightly may be a prerelease.</summary>
+    public async Task<ReleaseAsset> FindAssetAsync(string owner, string repository, string tag, string assetName, bool nightly,
+        CancellationToken cancellationToken)
     {
         var url = $"{apiBaseUrl.TrimEnd('/')}/repos/{owner}/{repository}/releases/tags/{tag}";
         RequireHttpsUrl(url, "Invalid GitHub API URL");
@@ -48,9 +50,11 @@ public sealed class GitHubReleaseClient(HttpClient http, string userAgent, strin
         {
             throw new ManagerException("Query GitHub release: the request timed out", error);
         }
-        if (release.TagName != tag || release.Draft || release.Prerelease)
+        if (release.TagName != tag || release.Draft || release.Prerelease != nightly)
         {
-            throw new ManagerException($"Release \"{tag}\" is not a published stable release");
+            throw new ManagerException(nightly
+                ? $"Release \"{tag}\" is not a published nightly prerelease"
+                : $"Release \"{tag}\" is not a published stable release");
         }
         foreach (var candidate in release.Assets ?? [])
         {
