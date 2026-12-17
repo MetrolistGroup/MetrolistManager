@@ -10,6 +10,10 @@ on:
 permissions:
   contents: read
 
+env:
+  DOTNET_CLI_TELEMETRY_OPTOUT: 1
+  DOTNET_NOLOGO: 1
+
 jobs:
   test:
     runs-on: ubuntu-latest
@@ -17,61 +21,70 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
 
-      - name: Set up Go
-        uses: actions/setup-go@v6
+      - name: Set up .NET
+        uses: actions/setup-dotnet@v6
         with:
-          go-version-file: go.mod
+          global-json-file: global.json
 
       - name: Check formatting
-        run: test -z "$(gofmt -l .)"
+        run: |
+          dotnet format tests/MetrolistManager.Tests/MetrolistManager.Tests.csproj --verify-no-changes
+          dotnet format tools/ValidatePayload/ValidatePayload.csproj --verify-no-changes
 
       - name: Test
-        run: go test -race ./...
+        run: dotnet test --project tests/MetrolistManager.Tests
 
-      - name: Static analysis
-        run: go run honnef.co/go/tools/cmd/staticcheck@v0.7.0 ./...
-
-      - name: Vulnerability scan
-        run: go run golang.org/x/vuln/cmd/govulncheck@v1.6.0 ./...
-
-      - name: Verify modules
-        run: |
-          go mod tidy -diff
-          go mod verify
-
-      - name: Vet Windows build
-        run: GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go vet ./...
-
-      - name: Compile Windows tests
-        run: |
-          mkdir -p "${RUNNER_TEMP}/windows-tests"
-          GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go test -c -o "${RUNNER_TEMP}/windows-tests" ./...
-
-      - name: Cross-compile Windows manager
-        run: GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -ldflags "-s -w -H=windowsgui" -o /tmp/MetrolistManager.exe .
+      - name: Build payload validator
+        run: dotnet build tools/ValidatePayload
 
   windows:
-    runs-on: windows-latest
+    name: windows (${{ matrix.arch }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x64
+            runner: windows-2025
+            machine: "8664"
+          - arch: arm64
+            runner: windows-11-arm
+            machine: AA64
+    runs-on: ${{ matrix.runner }}
     steps:
       - name: Checkout
         uses: actions/checkout@v7
 
-      - name: Set up Go
-        uses: actions/setup-go@v6
+      - name: Set up .NET
+        uses: actions/setup-dotnet@v6
         with:
-          go-version-file: go.mod
+          global-json-file: global.json
 
-      - name: Test
-        run: go test ./...
-
-      - name: Build manager like the release
+      - name: Publish manager like the release
         shell: pwsh
         run: |
-          go run github.com/akavel/rsrc@v0.10.2 -arch amd64 -manifest MetrolistManager.exe.manifest -o rsrc_windows_amd64.syso
-          go build -trimpath -ldflags "-s -w -H=windowsgui" -o "$env:RUNNER_TEMP\MetrolistManager.exe" .
+          dotnet publish src/MetrolistManager -c Release -r win-${{ matrix.arch }} -o "$env:RUNNER_TEMP\publish"
+          $files = @(Get-ChildItem "$env:RUNNER_TEMP\publish" -File)
+          if ($files.Count -ne 1 -or $files[0].Name -ne 'MetrolistManager.exe') {
+            throw "Expected only MetrolistManager.exe, found: $($files.Name -join ', ')"
+          }
+          $bytes = [IO.File]::ReadAllBytes($files[0].FullName)
+          $peOffset = [BitConverter]::ToInt32($bytes, 0x3c)
+          $machine = [BitConverter]::ToUInt16($bytes, $peOffset + 4).ToString('X4')
+          if ($machine -ne '${{ matrix.machine }}') {
+            throw "MetrolistManager.exe targets PE machine $machine, expected ${{ matrix.machine }}"
+          }
+          "MetrolistManager.exe: $([math]::Round($files[0].Length / 1MB, 1)) MB" >> $env:GITHUB_STEP_SUMMARY
 
-      - name: Install, update and uninstall end to end
+      - name: Test, including install, update and uninstall end to end
         shell: pwsh
         run: |
-          $env:METROLIST_MANAGER_E2E_BINARY = "$env:RUNNER_TEMP\MetrolistManager.exe"
-          go test -run TestEndToEndInstallUpdateAndUninstall -count=1 -v .
+          $env:METROLIST_MANAGER_E2E_BINARY = "$env:RUNNER_TEMP\publish\MetrolistManager.exe"
+          dotnet test --project tests/MetrolistManager.Tests
+
+      - name: Upload manager
+        uses: actions/upload-artifact@v7
+        with:
+          name: MetrolistManager-${{ matrix.arch }}
+          path: ${{ runner.temp }}/publish/MetrolistManager.exe
+          if-no-files-found: error
+          retention-days: 7

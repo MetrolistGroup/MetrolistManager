@@ -1,4 +1,6 @@
+bin/
+obj/
 /dist/
-/rsrc_windows_*.syso
-*.exe
+*.user
+.vs/
 .cortexkit
