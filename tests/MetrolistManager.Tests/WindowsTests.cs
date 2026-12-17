@@ -54,7 +54,10 @@ public sealed class WindowsTests
         using var process = StartFakeMetrolist(temp.Path);
         try
         {
-            Assert.ThrowsAny<IOException>(() => Installer.RemoveLauncherForReplacement(temp.Path));
+            // Windows reports a running image as access denied, which both callers treat like a sharing violation.
+            var error = Record.Exception(() => Installer.RemoveLauncherForReplacement(temp.Path));
+            Assert.True(error is IOException or UnauthorizedAccessException, $"Unexpected result: {error}");
+            Assert.True(File.Exists(Installer.LauncherPath(temp.Path)));
         }
         finally
         {
